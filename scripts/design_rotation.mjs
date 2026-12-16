@@ -4,14 +4,13 @@ import { fileURLToPath } from 'url';
 
 // Rotates social post designs one post at a time, separately for reels and carousels.
 // State lives next to posted_stories.json on the posting server.
-//   SOCIAL_DESIGN=v2|current  forces a design for a manual/test run without advancing the rotation.
+//   SOCIAL_DESIGN=poster|v2|current  forces a design for a manual/test run without advancing the rotation.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATE_FILE = path.join(__dirname, '..', 'social_export', 'design_rotation.json');
 
-// Since 30 Sep both formats use the 'poster' design (poster layout, newspaper type).
-// 'v2' and 'current' stay available for SOCIAL_DESIGN test runs.
-export const DESIGNS_BY_KIND = { reel: ['poster'], carousel: ['poster'] };
+// Bold Press is carousel-only. Keep the existing reel and manual preview options.
+export const DESIGNS_BY_KIND = { reel: ['poster'], carousel: ['bold-press'] };
 export const KNOWN_DESIGNS = ['poster', 'v2', 'current'];
 
 function readState() {
@@ -26,7 +25,7 @@ function readState() {
 export function nextDesign(kind) {
   const forced = process.env.SOCIAL_DESIGN;
   const designs = DESIGNS_BY_KIND[kind] || ['current'];
-  if (forced && KNOWN_DESIGNS.includes(forced)) {
+  if (forced && (designs.includes(forced) || KNOWN_DESIGNS.includes(forced))) {
     console.log(`🎨 Design forțat prin SOCIAL_DESIGN: ${forced}`);
     return forced;
   }

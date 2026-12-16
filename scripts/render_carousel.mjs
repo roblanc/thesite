@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 import { buildHtmlSlides } from './generate_carousel.mjs';
 import { buildHtmlSlides as buildHtmlSlidesV2 } from './social_v2.mjs';
 import { buildHtmlSlides as buildHtmlSlidesPoster } from './social_poster.mjs';
+import { buildHtmlSlides as boldPress, coverage, fitBoldPress } from './social_bold_press.mjs';
 import { nextDesign } from './design_rotation.mjs';
 import { pickStoryToPost, recordPostedLinks } from './post_dedupe.mjs';
 
@@ -99,62 +100,69 @@ async function run() {
   const tiktokDir = path.join(outDir, 'tiktok');
   fs.rmSync(tiktokDir, { recursive: true, force: true });
 
-  const builders = { poster: buildHtmlSlidesPoster, v2: buildHtmlSlidesV2, current: buildHtmlSlides };
+  const builders = { 'bold-press': boldPress, poster: buildHtmlSlidesPoster, v2: buildHtmlSlidesV2, current: buildHtmlSlides };
   const build = builders[nextDesign('carousel')] || buildHtmlSlides;
   const { slide1, slide2, slide3 } = build(story);
 
   console.log('📷 Launching Playwright browser...');
   const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({
-    viewport: { width: 1080, height: 1350 },
-    deviceScaleFactor: 2, // Crisp 2x Retina Render
-  });
-  const page = await context.newPage();
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 1080, height: 1350 },
+      deviceScaleFactor: 2, // Crisp 2x Retina Render
+    });
+    const page = await context.newPage();
 
-  const slides = [
-    { name: '1_cover.png', html: slide1 },
-    { name: '2_headlines.png', html: slide2 },
-    { name: '3_cta.png', html: slide3 },
-  ];
+    const slides = [
+      { name: '1_cover.png', html: slide1 },
+      { name: '2_headlines.png', html: slide2 },
+      { name: '3_cta.png', html: slide3 },
+    ];
 
-  for (const s of slides) {
-    await page.setContent(s.html, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(500);
-    const savePath = path.join(outDir, s.name);
-    await page.screenshot({ path: savePath, type: 'png' });
-    console.log(`  ✓ Saved ${s.name}`);
-  }
-
-  if (fs.existsSync(path.join(path.dirname(outDir), 'tiktok-outbox'))) {
-    try {
-      const tiktok = buildHtmlSlidesPoster(story, { tiktok: true });
-      const tiktokPage = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
-      fs.mkdirSync(tiktokDir);
-      for (const [index, html] of [tiktok.slide1, tiktok.slide2, tiktok.slide3].entries()) {
-        await tiktokPage.setContent(html, { waitUntil: 'networkidle' });
-        await tiktokPage.evaluate(() => document.fonts.ready);
-        await tiktokPage.screenshot({ path: path.join(tiktokDir, slides[index].name), type: 'png' });
-      }
-    } catch (error) {
-      fs.rmSync(tiktokDir, { recursive: true, force: true });
-      console.warn(`TikTok carousel rendering failed: ${error.message}`);
+    for (const s of slides) {
+      await page.setContent(s.html, { waitUntil: 'networkidle' });
+      if (build === boldPress) await page.evaluate(fitBoldPress);
+      else await page.waitForTimeout(500);
+      const savePath = path.join(outDir, s.name);
+      await page.screenshot({ path: savePath, type: 'png' });
+      console.log(`  ✓ Saved ${s.name}`);
     }
-  }
 
-  await browser.close();
+    if (fs.existsSync(path.join(path.dirname(outDir), 'tiktok-outbox'))) {
+      try {
+        const buildTikTok = build === boldPress ? boldPress : buildHtmlSlidesPoster;
+        const tiktok = buildTikTok(story, { tiktok: true });
+        const tiktokPage = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
+        fs.mkdirSync(tiktokDir);
+        for (const [index, html] of [tiktok.slide1, tiktok.slide2, tiktok.slide3].entries()) {
+          await tiktokPage.setContent(html, { waitUntil: 'networkidle' });
+          if (buildTikTok === boldPress) await tiktokPage.evaluate(fitBoldPress);
+          else await tiktokPage.evaluate(() => document.fonts.ready);
+          await tiktokPage.screenshot({ path: path.join(tiktokDir, slides[index].name), type: 'png' });
+        }
+      } catch (error) {
+        fs.rmSync(tiktokDir, { recursive: true, force: true });
+        console.warn(`TikTok carousel rendering failed: ${error.message}`);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
 
   // Generate caption
-  const left = Math.round(story.bias?.left || 0);
-  const center = Math.round(story.bias?.center || 0);
-  const right = Math.round(story.bias?.right || 0);
+  const split = build === boldPress ? coverage(story) : {
+    left: Math.round(story.bias?.left || 0),
+    center: Math.round(story.bias?.center || 0),
+    right: Math.round(story.bias?.right || 0),
+  };
   const totalSources = story.sourcesCount || story.sources?.length || 0;
 
   const caption = `thesite.ro ${story.title}. Vezi știrea din toate perspectivele pe thesite.ro.
 
 📊 ${totalSources} publicații au acoperit subiectul:
-• Stânga: ${left}%${story.blindspot === 'left' ? ' (Punct orb)' : ''}
-• Centru: ${center}%
-• Dreapta: ${right}%${story.blindspot === 'right' ? ' (Punct orb)' : ''}
+${split ? `• Stânga: ${split.left}%${story.blindspot === 'left' ? ' (Punct orb)' : ''}
+• Centru: ${split.center}%
+• Dreapta: ${split.right}%${story.blindspot === 'right' ? ' (Punct orb)' : ''}` : 'Distribuție indisponibilă'}
 
 👉 Glisează pentru a vedea cum diferă titlurile fiecărei publicații!
 

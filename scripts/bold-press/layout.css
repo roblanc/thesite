@@ -1,0 +1,61 @@
+* { box-sizing:border-box; margin:0; padding:0 }
+body {
+  --ink:#101010; --paper:#f1ece2; --red:#ff493c; --blue:#6188ff;
+  --serif:source-serif-4,Georgia,serif;
+  width:1080px; height:1350px; overflow:hidden; background:var(--ink); color:var(--paper);
+  font:800 38px/1.2 plus-jakarta-sans,Arial,sans-serif; letter-spacing:-.02em;
+}
+main { position:absolute; inset:0; display:flex; flex-direction:column; container-type:inline-size }
+main > * { flex:none }
+header, footer { display:flex; justify-content:space-between; align-items:center }
+.mast, footer, h1, .figures, .context { margin-inline:5.5cqw }
+.mast { height:12cqw; font-size:3.1cqw; letter-spacing:.015em; border-bottom:.32cqw solid }
+b { font:900 5.2cqw/1 var(--serif); letter-spacing:-.06em }
+.mast b { margin-right:auto }
+.mast span { margin-right:4cqw; padding-right:4cqw; border-right:.25cqw solid }
+h1 { font:900 12cqw/1.01 var(--serif); letter-spacing:-.04em; margin-block:5cqw }
+em { color:var(--red) }
+footer,.context { font-size:3.6cqw }
+i { display:inline-block; width:4.7cqw; height:.5cqw; background:currentColor; position:relative; vertical-align:middle; margin:0 .4cqw 0 1cqw }
+i::after { content:""; position:absolute; right:0; top:50%; width:2.35cqw; height:2.35cqw; transform:translateY(-50%) rotate(45deg); border:solid currentColor; border-width:.5cqw .5cqw 0 0 }
+
+.photo { position:relative; height:45.5cqw; isolation:isolate }
+.photo img { width:100%; height:100%; object-fit:cover; object-position:50% 53%; filter:grayscale(1) contrast(1.4) }
+.tint::after { content:""; position:absolute; inset:0; mix-blend-mode:multiply; background:linear-gradient(90deg,#2f5bff var(--a),#9c978d var(--a) var(--b),#ff3b2f var(--b)) }
+.lead,.quote { flex:1; min-height:0; display:flex; flex-direction:column; justify-content:center }
+.lead { margin:2cqw 5.5cqw }
+.lead h1,.quote p { flex:none; margin:0; overflow-wrap:anywhere; text-wrap:balance }
+.lead h1 { line-height:1.04 }
+.figures { margin-block:4cqw 5cqw }
+.numbers { display:grid; grid-template-columns:repeat(3,1fr); font-size:3.5cqw; text-align:center }
+.numbers .left { text-align:left; --tone:var(--blue) }
+.numbers .right { text-align:right; --tone:var(--red) }
+strong { display:block; font-size:12cqw; line-height:1; letter-spacing:-.055em; margin-bottom:1.5cqw; color:var(--tone,inherit) }
+.wide strong { font-size:10cqw }
+.bar { height:3.2cqw; margin-top:3cqw; background:linear-gradient(90deg,#315aff var(--a),#e6dfd3 var(--a) var(--b),#ff4034 var(--b)) }
+.missing { font-size:4cqw; padding:7cqw 0; text-align:center }
+
+section { flex:1; min-height:0; display:flex; flex-direction:column }
+article { flex:1; min-height:0; padding:2.7cqw 5.5cqw; display:flex; flex-direction:column; background:var(--paper); color:var(--ink) }
+article.left { background:#315aff; color:white }
+article.right { background:var(--red) }
+article header { font-size:3.2cqw; text-transform:uppercase; letter-spacing:.035em; gap:2cqw; margin-bottom:1.4cqw }
+article header span:first-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+article header span:last-child { flex:none }
+.quote p { font:900 6.35cqw/1.1 var(--serif); letter-spacing:-.02em }
+.comparison footer { height:12cqw }
+.breakdown .figures,.breakdown .missing { margin-top:auto }
+.breakdown .bar { height:19cqw; margin-top:4cqw }
+.breakdown footer { border-top:.33cqw solid; padding:4cqw 0 5cqw }
+.breakdown footer b { font-size:7.6cqw }
+.breakdown footer span:last-child { padding:2cqw 3cqw; color:var(--ink); background:var(--paper) }
+
+/* Keep text clear of the TikTok search bar, actions, pagination and caption. */
+.tiktok { height:1920px }
+.tiktok main { inset:356px 216px 430px 76px }
+.tiktok .photo { height:420px; margin-inline:-76px -216px }
+.tiktok .mast,.tiktok h1,.tiktok .lead,.tiktok footer,.tiktok .context,.tiktok .figures { margin-inline:0 }
+.tiktok .mast,.tiktok article header { font-size:3.6cqw }
+.tiktok footer,.tiktok .numbers,.tiktok .context { font-size:4cqw }
+.tiktok .breakdown .bar { height:27cqw }
+.tiktok article { padding-inline:4cqw }
