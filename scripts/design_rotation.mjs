@@ -4,13 +4,13 @@ import { fileURLToPath } from 'url';
 
 // Rotates social post designs one post at a time, separately for reels and carousels.
 // State lives next to posted_stories.json on the posting server.
-//   SOCIAL_DESIGN=poster|v2|current  forces a design for a manual/test run without advancing the rotation.
+//   SOCIAL_DESIGN=bold-press|poster|v2|current  forces a design for a manual/test run without advancing the rotation.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATE_FILE = path.join(__dirname, '..', 'social_export', 'design_rotation.json');
 
-// Bold Press is carousel-only. Keep the existing reel and manual preview options.
-export const DESIGNS_BY_KIND = { reel: ['poster'], carousel: ['bold-press'] };
+// Scheduled reels and carousels share Bold Press. Keep older designs for manual previews.
+export const DESIGNS_BY_KIND = { reel: ['bold-press'], carousel: ['bold-press'] };
 export const KNOWN_DESIGNS = ['poster', 'v2', 'current'];
 
 function readState() {

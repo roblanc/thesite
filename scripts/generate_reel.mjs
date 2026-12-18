@@ -1,11 +1,12 @@
 import fs from 'fs';
 import path from 'path';
 import https from 'https';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { chromium } from 'playwright';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import { buildReelHtml as buildReelHtmlV2 } from './social_v2.mjs';
 import { buildReelHtml as buildReelHtmlPoster } from './social_poster.mjs';
+import { buildHtmlSlides as boldPress, fitBoldPress } from './social_bold_press.mjs';
 import { nextDesign } from './design_rotation.mjs';
 import { pickStoryToPost, recordPostedLinks } from './post_dedupe.mjs';
 
@@ -1023,47 +1024,54 @@ export function buildReelHtml(story) {
 </html>`;
 }
 
-async function renderReelVideo(story, outputPath) {
+// The same Bold Press panels and bundled fonts as the carousel, in the existing
+// 9:16 safe area. The first panel also serves as the Reel's opening cover.
+export async function renderReelVideo(story, outputPath, design = nextDesign('reel')) {
   const builders = { poster: buildReelHtmlPoster, v2: buildReelHtmlV2, current: buildReelHtml };
-  const html = (builders[nextDesign('reel')] || buildReelHtml)(story);
-  const tempDir = path.join(__dirname, '..', 'social_export', 'temp_frames');
-  fs.mkdirSync(tempDir, { recursive: true });
-
-  console.log('🚀 Launching Playwright for Centered Magazine Reel generation...');
-  const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({
-    viewport: { width: 1080, height: 1920 },
-    deviceScaleFactor: 1,
-  });
-  const page = await context.newPage();
-  await page.setContent(html, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(800);
-
+  const panels = design === 'bold-press' ? Object.values(boldPress(story, { tiktok: true })) : null;
+  if (!panels && !Object.hasOwn(builders, design)) throw new Error('Unsupported Reel design: ' + design);
+  const tempDir = fs.mkdtempSync(path.join(path.dirname(outputPath), '.reel-frames-'));
   const fps = 24;
-  const durationSeconds = 16;
-  const totalFrames = fps * durationSeconds;
-
-  console.log(`🎬 Capturing ${totalFrames} frames at ${fps} FPS (1080x1920, 16s)...`);
-  for (let i = 0; i < totalFrames; i++) {
-    const t = i / totalFrames;
-    await page.evaluate(progress => window.setReelProgress(progress), t);
-    const frameFile = path.join(tempDir, `frame_${String(i).padStart(4, '0')}.jpg`);
-    await page.screenshot({ path: frameFile, type: 'jpeg', quality: 90 });
-    if (i % 48 === 0) {
-      process.stdout.write(`  Frame ${i}/${totalFrames} (${Math.round(t * 100)}%)\r`);
+  const totalFrames = fps * 16;
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+    const framePath = i => path.join(tempDir, 'frame_' + String(i).padStart(4, '0') + '.jpg');
+    if (panels) {
+      // Hold the opening headline for 6s, the headline comparison for 6s,
+      // and the source breakdown for the closing 4s.
+      const durations = [6, 6, 4];
+      let frame = 0;
+      for (const [index, html] of panels.entries()) {
+        await page.setContent(html, { waitUntil: 'networkidle' });
+        await page.evaluate(fitBoldPress);
+        const firstFrame = framePath(frame++);
+        await page.screenshot({ path: firstFrame, type: 'jpeg', quality: 90 });
+        for (let i = 1; i < durations[index] * fps; i++) fs.linkSync(firstFrame, framePath(frame++));
+      }
+    } else {
+      await page.setContent(builders[design](story), { waitUntil: 'networkidle' });
+      await page.evaluate(() => document.fonts.ready);
+      for (let i = 0; i < totalFrames; i++) {
+        await page.evaluate(progress => window.setReelProgress(progress), i / totalFrames);
+        await page.screenshot({ path: framePath(i), type: 'jpeg', quality: 90 });
+      }
+    }
+    await browser.close();
+    browser = null;
+    console.log('🎞️ Encoding MP4 video with FFmpeg...');
+    execFileSync('ffmpeg', ['-y', '-framerate', String(fps), '-i', path.join(tempDir, 'frame_%04d.jpg'),
+      '-c:v', 'libx264', '-preset', 'fast', '-profile:v', 'high', '-level:v', '4.2',
+      '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outputPath], { stdio: 'inherit' });
+    console.log('🎉 Reel MP4 video ready:', outputPath);
+  } finally {
+    try {
+      await browser?.close();
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
     }
   }
-  console.log(`\n✓ All ${totalFrames} frames captured!`);
-  await browser.close();
-
-  // Stitch with FFmpeg
-  console.log('🎞️ Encoding MP4 video with FFmpeg...');
-  const ffmpegCmd = `ffmpeg -y -framerate ${fps} -i "${tempDir}/frame_%04d.jpg" -c:v libx264 -preset fast -profile:v high -level:v 4.2 -pix_fmt yuv420p -movflags +faststart "${outputPath}"`;
-  execSync(ffmpegCmd, { stdio: 'inherit' });
-
-  // Cleanup temp frames
-  fs.rmSync(tempDir, { recursive: true, force: true });
-  console.log(`\n🎉 Reel MP4 video ready: ${outputPath}`);
 }
 
 const HISTORY_FILE = path.join(__dirname, '..', 'social_export', 'posted_stories.json');
@@ -1138,7 +1146,9 @@ async function main() {
   console.log('📝 Story metadata salvat în:', storyMetaPath);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exitCode = 1;
-});
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main().catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  });
+}

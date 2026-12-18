@@ -9,8 +9,8 @@ const story = {
   bias: { left: 7, center: 66, right: 27 },
 };
 
-it('only changes the default carousel design', () => {
-  expect(DESIGNS_BY_KIND).toEqual({ carousel: ['bold-press'], reel: ['poster'] });
+it('defaults both scheduled formats to Bold Press', () => {
+  expect(DESIGNS_BY_KIND).toEqual({ carousel: ['bold-press'], reel: ['bold-press'] });
 });
 
 it('preserves every whole percentage split and rounds fractional inputs to 100', () => {
